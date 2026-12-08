@@ -10,7 +10,10 @@ public final class Prefs {
 
     // Speech
     public static final String KEY_NOTIFICATION_ASKED = "notification_permission_asked";
+    /** @deprecated position in the old fixed language list; read once to migrate to {@link #KEY_LANGUAGE_TAG}. */
+    @Deprecated
     public static final String KEY_LANGUAGE_INDEX = "language_index";
+    public static final String KEY_LANGUAGE_TAG   = "language_tag";   // BCP 47, e.g. "en-US"
     public static final String KEY_PITCH          = "pitch";
     public static final String KEY_SPEED          = "speed";
 
