@@ -1,41 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Backgrounds -->
-    <color name="bg_primary">#0A0F1E</color>
-    <color name="bg_surface">#111827</color>
-    <color name="bg_elevated">#1A2740</color>
-    <color name="stroke_color">#1F2D45</color>
+    <!-- Light-mode (day) palette — selected when MODE_NIGHT_NO or FOLLOW_SYSTEM on light device -->
+    <color name="bg_primary">#FFFFFF</color>
+    <color name="bg_surface">#F8FAFC</color>
+    <color name="bg_elevated">#F1F5F9</color>
+    <color name="stroke_color">#E2E8F0</color>
 
-    <!-- Accent -->
-    <color name="accent_primary">#4F89FF</color>
-    <color name="icon_tint">#93C5FD</color>
+    <color name="accent_primary">#2563EB</color>
+    <color name="icon_tint">#3B82F6</color>
     <color name="gradient_start">#3B82F6</color>
     <color name="gradient_end">#6D28D9</color>
-    <color name="accent_stop">#EF4444</color>
+    <color name="accent_stop">#DC2626</color>
 
-    <!-- Text -->
-    <color name="text_primary">#F1F5F9</color>
+    <color name="text_primary">#0F172A</color>
     <color name="text_secondary">#64748B</color>
-    <color name="text_hint">#2D3F57</color>
+    <color name="text_hint">#94A3B8</color>
 
-    <!-- Seekbar (used by SpeechViewModel.getColor) -->
-    <color name="seekbar_low">#10B981</color>
-    <color name="seekbar_mid">#4F89FF</color>
-    <color name="seekbar_high">#EF4444</color>
+    <color name="seekbar_low">#059669</color>
+    <color name="seekbar_mid">#2563EB</color>
+    <color name="seekbar_high">#DC2626</color>
 
     <!-- Legacy names referenced in Java / existing drawables -->
-    <color name="colorPrimary">#4F89FF</color>
-    <color name="colorPrimaryReverse">#F1F5F9</color>
-    <color name="colorPrimaryDark">#0A0F1E</color>
-    <color name="colorAccent">#14B8A6</color>
-    <color name="buttonBlue">#4F89FF</color>
+    <color name="colorPrimary">#2563EB</color>
+    <color name="colorPrimaryReverse">#0F172A</color>
+    <color name="colorPrimaryDark">#1E40AF</color>
+    <color name="colorAccent">#0D9488</color>
+    <color name="buttonBlue">#2563EB</color>
     <color name="buttonTextColor">#FFFFFF</color>
     <color name="buttonTextColorDisabled">#80FFFFFF</color>
-    <color name="textColorForTabs">#F1F5F9</color>
-    <color name="background_start_color">#0A0F1E</color>
-    <color name="background_center_color">#0A0F1E</color>
-    <color name="background_end_color">#0A0F1E</color>
-    <color name="card_view_start_color">#111827</color>
-    <color name="card_view_center_color">#111827</color>
-    <color name="card_view_end_color">#111827</color>
+    <color name="textColorForTabs">#0F172A</color>
+    <color name="background_start_color">#FFFFFF</color>
+    <color name="background_center_color">#FFFFFF</color>
+    <color name="background_end_color">#FFFFFF</color>
+    <color name="card_view_start_color">#F8FAFC</color>
+    <color name="card_view_center_color">#F8FAFC</color>
+    <color name="card_view_end_color">#F8FAFC</color>
 </resources>

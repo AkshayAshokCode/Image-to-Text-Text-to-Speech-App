@@ -1,12 +1,12 @@
 <resources>
     <string name="app_name">TextRecognition</string>
 
-  <string name="select_image">Select image from:</string>
+    <string name="select_image">Select image from:</string>
     <string name="gallery">Gallery</string>
     <string name="camera">Camera</string>
     <string name="detect_text">Detect Text</string>
     <string name="detected_text">Detected Text:</string>
-    <string name="copy_text">Copy Text</string>
+    <string name="copy_text">Copy</string>
     <string name="image">image</string>
     <string name="enter_text">What do you want to listen to?</string>
     <string name="pitch">Pitch</string>
@@ -15,4 +15,82 @@
     <string name="talk">Talk!</string>
     <string name="stop">Stop!</string>
     <string name="voice">Voice</string>
+
+    <!-- v3.5 — Settings -->
+    <string name="settings">Settings</string>
+    <string name="appearance">APPEARANCE</string>
+    <string name="theme_label">Theme</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_system">Follow System</string>
+    <string name="font_size_label">Font Size</string>
+    <string name="font_small">Small</string>
+    <string name="font_medium">Medium</string>
+    <string name="font_large">Large</string>
+    <string name="language_auto_selected">Language auto-selected: %1$s</string>
+
+    <!-- v3.0 — Scanner -->
+    <string name="script_label">SCRIPT</string>
+    <string name="auto_read_label">Auto-read after scan</string>
+    <string name="share_text">Share</string>
+    <string name="send_to_talk">Send to Talk</string>
+    <string name="no_image_selected">No image selected</string>
+    <string name="no_text_found">No text found in image</string>
+    <string name="recognition_error">Recognition failed. Please try again.</string>
+    <string name="text_copied">Text copied to clipboard</string>
+    <string name="text_sent_to_talk">Switched to Talk tab</string>
+
+    <!-- v4.0 — Translation -->
+    <string name="translate_to_label">TRANSLATE TO</string>
+    <string name="translate_btn">Translate</string>
+    <string name="translated_text_label">TRANSLATED TEXT</string>
+    <string name="translating">Translating…</string>
+    <string name="translation_error">Translation failed. Is the language model downloaded?</string>
+    <string name="translation_timeout">Translation is taking too long. Check your internet connection and try again.</string>
+    <string name="translation_not_supported">Translation not supported for this language pair.</string>
+
+    <!-- v4.0 — Audio Export -->
+    <string name="export_audio">Export Audio</string>
+    <string name="exporting_audio">Exporting audio…</string>
+    <string name="export_success">Audio saved. Tap to share.</string>
+    <string name="export_error">Export failed. Please try again.</string>
+
+    <!-- v4.0 — Live Camera -->
+    <string name="live_camera">Live</string>
+    <string name="live_camera_hint">Point camera at text</string>
+    <string name="live_capture">Use This Text</string>
+    <string name="live_no_text">No text detected</string>
+    <string name="camera_permission_denied">Camera permission required for live preview.</string>
+
+    <!-- v4.0 — Widget -->
+    <string name="widget_label">Open Scanner</string>
+
+    <!-- v5.0 — Queue / Playlist -->
+    <string name="queue_title">Playlist Queue</string>
+    <string name="queue_play_all">Play All</string>
+    <string name="queue_clear">Clear</string>
+    <string name="queue_empty">Queue is empty.\nAdd text from the Talk tab.</string>
+    <string name="queue_add">+ Queue</string>
+    <string name="queue_view">Queue (%1$d)</string>
+    <string name="queue_no_text">Enter text first</string>
+    <string name="queue_added">Added to queue (%1$d items)</string>
+    <string name="queue_tts_not_ready">TTS not ready — wait a moment</string>
+
+    <!-- v5.0 — PDF / Batch Scan -->
+    <string name="pdf_scan">PDF Scan</string>
+    <string name="batch_scan">Batch Images</string>
+    <string name="pdf_scanning">Scanning PDF…</string>
+    <string name="pdf_page_progress">Scanning page %1$d of %2$d…</string>
+    <string name="batch_scanning">Scanning images…</string>
+    <string name="batch_image_progress">Scanning image %1$d of %2$d…</string>
+
+    <!-- Script options -->
+    <string-array name="script_options">
+        <item>Auto-Detect</item>
+        <item>Latin (English, European…)</item>
+        <item>Chinese (中文)</item>
+        <item>Japanese (日本語)</item>
+        <item>Korean (한국어)</item>
+        <item>Devanagari (हिंदी, मराठी…)</item>
+    </string-array>
 </resources>

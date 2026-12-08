@@ -186,7 +186,7 @@
                     android:textStyle="bold" />
 
                 <Space
-                    android:layout_width="12dp"
+                    android:layout_width="8dp"
                     android:layout_height="wrap_content" />
 
                 <androidx.appcompat.widget.AppCompatButton
@@ -201,6 +201,57 @@
                     android:textColor="@color/button_text_selector"
                     android:textSize="15sp"
                     android:textStyle="bold" />
+
+                <Space
+                    android:layout_width="8dp"
+                    android:layout_height="wrap_content" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/export_audio"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/button_outline"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="@string/export_audio"
+                    android:textColor="@color/accent_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:contentDescription="@string/export_audio" />
+
+            </LinearLayout>
+
+            <!-- ── Queue Buttons ── -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/add_to_queue"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/button_outline"
+                    android:text="@string/queue_add"
+                    android:textColor="@color/accent_primary"
+                    android:textSize="12sp"
+                    android:contentDescription="@string/queue_add" />
+
+                <Space android:layout_width="8dp" android:layout_height="wrap_content" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/view_queue"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/button_outline"
+                    android:text="Queue"
+                    android:textColor="@color/accent_primary"
+                    android:textSize="12sp"
+                    android:contentDescription="View queue" />
 
             </LinearLayout>
 
