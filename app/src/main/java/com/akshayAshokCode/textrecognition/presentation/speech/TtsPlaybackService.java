@@ -54,6 +54,8 @@ public class TtsPlaybackService extends Service {
     private PlaybackCallback callback;
     private boolean ttsReady    = false;
     private boolean queueMode   = false;
+    private Locale  currentLocale;      // language the engine was set up for
+    private String  voiceName;          // voice picked by the user, restored after a reconnect
     private float   queuePitch  = 1f;
     private float   queueSpeed  = 1f;
 
@@ -85,8 +87,10 @@ public class TtsPlaybackService extends Service {
     public boolean isSpeaking()                    { return tts != null && tts.isSpeaking(); }
 
     public void initForLanguage(Locale locale) {
+        currentLocale = locale;
+        voiceName = null;
         ttsReady = false;
-        if (tts != null) { tts.stop(); tts.shutdown(); }
+        shutdownEngine();
         tts = new TextToSpeech(this, status -> {
             if (status != TextToSpeech.SUCCESS) return;
             int result = tts.setLanguage(locale);
@@ -100,7 +104,58 @@ public class TtsPlaybackService extends Service {
     }
 
     public void setVoice(Voice voice) {
+        if (voice != null) voiceName = voice.getName();
         if (tts != null) tts.setVoice(voice);
+    }
+
+    // ── Engine recovery ───────────────────────────────────────────────────────
+    //
+    // The system TTS engine runs in another app's process. If that process dies or
+    // restarts (an engine update, low memory), our TextToSpeech instance is left
+    // talking to a dead connection and every call fails with ERROR. Reconnect to the
+    // engine with the same language and voice, then retry the request once.
+
+    private void shutdownEngine() {
+        if (tts == null) return;
+        try {
+            tts.stop();
+            tts.shutdown();
+        } catch (RuntimeException ignored) {
+            // Already dead; nothing to release.
+        }
+        tts = null;
+    }
+
+    /** Reconnects to the engine and runs {@code retry} once it's ready (or {@code onFail}). */
+    private void reconnectEngine(Runnable retry, Runnable onFail) {
+        Locale locale = currentLocale;
+        if (locale == null) { onFail.run(); return; }
+        ttsReady = false;
+        shutdownEngine();
+        String wantedVoice = voiceName;
+        tts = new TextToSpeech(this, status -> {
+            int lang = status == TextToSpeech.SUCCESS ? tts.setLanguage(locale) : TextToSpeech.ERROR;
+            if (status != TextToSpeech.SUCCESS
+                    || lang == TextToSpeech.LANG_MISSING_DATA
+                    || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
+                onFail.run();
+                return;
+            }
+            if (wantedVoice != null && tts.getVoices() != null) {
+                for (Voice v : tts.getVoices()) {
+                    if (wantedVoice.equals(v.getName())) { tts.setVoice(v); break; }
+                }
+            }
+            ttsReady = true;
+            retry.run();
+        });
+    }
+
+    /** Ends playback state after a request that couldn't be completed. */
+    private void failPlayback() {
+        queueMode = false;
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+        if (callback != null) callback.onPlaybackDone();
     }
 
     public void speak(String text, float pitch, float speed) {
@@ -108,6 +163,10 @@ public class TtsPlaybackService extends Service {
     }
 
     private void speakWithSystemTts(String text, float pitch, float speed) {
+        speakWithSystemTts(text, pitch, speed, true);
+    }
+
+    private void speakWithSystemTts(String text, float pitch, float speed, boolean retryOnDeadEngine) {
         if (tts == null || !ttsReady) return;
         // A single Talk replaces any queue playback in progress.
         queueMode = false;
@@ -115,7 +174,14 @@ public class TtsPlaybackService extends Service {
         tts.setSpeechRate(speed);
         tts.setOnUtteranceProgressListener(utteranceListener);
         startForegroundCompat(buildNotification(text));
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID);
+        int result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID);
+        if (result == TextToSpeech.ERROR) {
+            if (retryOnDeadEngine) {
+                reconnectEngine(() -> speakWithSystemTts(text, pitch, speed, false), this::failPlayback);
+            } else {
+                failPlayback();
+            }
+        }
     }
 
     public void stop() {
@@ -136,7 +202,11 @@ public class TtsPlaybackService extends Service {
 
     private void playNextQueueItem() {
         TtsQueueManager mgr = TtsQueueManager.getInstance();
-        TtsQueueItem item = mgr.advance();
+        speakQueueItem(mgr.advance(), true);
+    }
+
+    private void speakQueueItem(TtsQueueItem item, boolean retryOnDeadEngine) {
+        TtsQueueManager mgr = TtsQueueManager.getInstance();
         if (item == null) {
             queueMode = false;
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
@@ -150,8 +220,18 @@ public class TtsPlaybackService extends Service {
         tts.setSpeechRate(queueSpeed);
         tts.setOnUtteranceProgressListener(utteranceListener);
         startForegroundCompat(buildQueueNotification(item.title, idx + 1, total));
-        tts.speak(item.text, TextToSpeech.QUEUE_FLUSH, null,
+        int result = tts.speak(item.text, TextToSpeech.QUEUE_FLUSH, null,
                 TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID);
+        if (result == TextToSpeech.ERROR) {
+            if (retryOnDeadEngine) {
+                reconnectEngine(() -> {
+                    // Stop may have been pressed while reconnecting.
+                    if (queueMode) speakQueueItem(item, false);
+                }, this::failPlayback);
+            } else {
+                failPlayback();
+            }
+        }
     }
 
     public void stopQueue() {
@@ -161,6 +241,11 @@ public class TtsPlaybackService extends Service {
     }
 
     public void exportToFile(String text, float pitch, float speed, ExportCallback exportCb) {
+        exportToFile(text, pitch, speed, exportCb, true);
+    }
+
+    private void exportToFile(String text, float pitch, float speed, ExportCallback exportCb,
+                              boolean retryOnDeadEngine) {
         if (tts == null || !ttsReady) {
             exportCb.onExportFailure("TTS not ready");
             return;
@@ -188,7 +273,15 @@ public class TtsPlaybackService extends Service {
                 tts.setOnUtteranceProgressListener(utteranceListener);
             }
         });
-        tts.synthesizeToFile(text, params, outFile, "export");
+        int result = tts.synthesizeToFile(text, params, outFile, "export");
+        if (result == TextToSpeech.ERROR) {
+            if (retryOnDeadEngine) {
+                reconnectEngine(() -> exportToFile(text, pitch, speed, exportCb, false),
+                        () -> exportCb.onExportFailure("TTS engine unavailable"));
+            } else {
+                exportCb.onExportFailure("TTS engine unavailable");
+            }
+        }
     }
 
     // ── TTS listener ──────────────────────────────────────────────────────────
