@@ -7,14 +7,12 @@ import android.util.Log;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.FragmentManager;
 import androidx.viewpager2.widget.ViewPager2;
 
-import com.akshayAshokCode.textrecognition.R;
 import com.akshayAshokCode.textrecognition.databinding.ActivityMainBinding;
 import com.akshayAshokCode.textrecognition.presentation.adapter.FragmentAdapter;
 import com.google.android.material.tabs.TabLayout;
@@ -25,11 +23,12 @@ import com.google.android.play.core.install.model.AppUpdateType;
 import com.google.android.play.core.install.model.UpdateAvailability;
 import com.google.android.gms.tasks.Task;
 
+import com.akshayAshokCode.textrecognition.R;
+
 import org.jetbrains.annotations.Nullable;
 
-// Add image crop feature, Add copy button, add font identifying button
 public class MainActivity extends AppCompatActivity {
-    FragmentManager fragmentManager;
+
     private static final String TAG = "MainActivity";
     private final int REQUEST_CODE = 11;
     private ActivityMainBinding binding;
@@ -44,74 +43,68 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        // Force dark theme
-        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
+        // Theme is applied globally by App.onCreate() — no forced dark mode here.
 
         EdgeToEdge.enable(this);
-
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        // Apply window insets to handle system bars
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            // Edge-to-edge windows don't resize for the keyboard: pad for it ourselves so the
+            // Talk/Stop buttons stay reachable (the tab's ScrollView can scroll them into view).
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
             return insets;
         });
 
-        fragmentManager = getSupportFragmentManager();
-        fragmentAdapter = new FragmentAdapter(fragmentManager, getLifecycle());
+        FragmentManager fm = getSupportFragmentManager();
+        fragmentAdapter = new FragmentAdapter(fm, getLifecycle());
         binding.pager.setAdapter(fragmentAdapter);
 
         binding.tabLayout.addTab(binding.tabLayout.newTab()
-                .setText("Talk")
-                .setIcon(R.drawable.volume_icon));
+                .setText("Talk").setIcon(R.drawable.volume_icon));
         binding.tabLayout.addTab(binding.tabLayout.newTab()
-                .setText("Scanner")
-                .setIcon(R.drawable.camera_icon));
+                .setText("Scanner").setIcon(R.drawable.camera_icon));
 
         binding.tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
-            @Override
-            public void onTabSelected(TabLayout.Tab tab) {
+            @Override public void onTabSelected(TabLayout.Tab tab) {
                 binding.pager.setCurrentItem(tab.getPosition());
             }
-
-            @Override
-            public void onTabUnselected(TabLayout.Tab tab) {
-
-            }
-
-            @Override
-            public void onTabReselected(TabLayout.Tab tab) {
-
-            }
+            @Override public void onTabUnselected(TabLayout.Tab tab) {}
+            @Override public void onTabReselected(TabLayout.Tab tab) {}
         });
 
         binding.pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
-            @Override
-            public void onPageSelected(int position) {
+            @Override public void onPageSelected(int position) {
                 binding.tabLayout.selectTab(binding.tabLayout.getTabAt(position));
             }
         });
 
+        binding.settingsButton.setOnClickListener(v ->
+                new SettingsBottomSheet().show(getSupportFragmentManager(), "settings"));
+
+        // Widget tap: open directly to Scanner tab
+        if (getIntent() != null && getIntent().getBooleanExtra("open_scanner", false)) {
+            binding.pager.post(() -> binding.pager.setCurrentItem(1, false));
+        }
+    }
+
+    /** Called by RecognitionFragment when Scan & Speak / Send-to-Talk is triggered. */
+    public void navigateToTalkTab() {
+        binding.pager.setCurrentItem(0, true);
     }
 
     private void checkUpdate() {
         AppUpdateManager appUpdateManager = AppUpdateManagerFactory.create(this);
-
-// Returns an intent object that you use to check for an update.
         Task<AppUpdateInfo> appUpdateInfoTask = appUpdateManager.getAppUpdateInfo();
-
-// Checks that the platform will allow the specified type of update.
         appUpdateInfoTask.addOnSuccessListener(appUpdateInfo -> {
             if (appUpdateInfo.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE
-                    // This example applies an immediate update. To apply a flexible update
-                    // instead, pass in AppUpdateType.FLEXIBLE
                     && appUpdateInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) {
-                // Request the update.
                 try {
-                    appUpdateManager.startUpdateFlowForResult(appUpdateInfo, AppUpdateType.IMMEDIATE, this, REQUEST_CODE);
+                    appUpdateManager.startUpdateFlowForResult(
+                            appUpdateInfo, AppUpdateType.IMMEDIATE, this, REQUEST_CODE);
                 } catch (IntentSender.SendIntentException e) {
                     e.printStackTrace();
                 }
@@ -122,12 +115,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQUEST_CODE) {
-            Log.d(TAG, "onActivityResult: Updated to Latest Features");
-            if (resultCode != RESULT_OK) {
-                Log.e(TAG, "Update Failed, please Go to Google Play Store & update.");
-            }
+        if (requestCode == REQUEST_CODE && resultCode != RESULT_OK) {
+            Log.e(TAG, "Update failed — please update via Google Play Store.");
         }
     }
-
 }

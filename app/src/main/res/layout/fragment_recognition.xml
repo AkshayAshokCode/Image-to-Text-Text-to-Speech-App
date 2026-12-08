@@ -31,13 +31,14 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:contentDescription="@string/gallery">
 
                 <ImageView
                     android:id="@+id/iv_gallery"
                     android:layout_width="44dp"
                     android:layout_height="44dp"
-                    android:contentDescription="@string/gallery"
+                    android:contentDescription="@null"
                     android:src="@drawable/ic_baseline_photo_library_24" />
 
                 <TextView
@@ -65,13 +66,14 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:contentDescription="@string/camera">
 
                 <ImageView
                     android:id="@+id/iv_camera"
                     android:layout_width="44dp"
                     android:layout_height="44dp"
-                    android:contentDescription="@string/camera"
+                    android:contentDescription="@null"
                     android:src="@drawable/ic_baseline_add_a_photo_24" />
 
                 <TextView
@@ -85,9 +87,101 @@
 
             </LinearLayout>
 
+            <Space
+                android:layout_width="12dp"
+                android:layout_height="wrap_content" />
+
+            <!-- Live Camera -->
+            <LinearLayout
+                android:id="@+id/ln_live"
+                android:layout_width="0dp"
+                android:layout_height="120dp"
+                android:layout_weight="1"
+                android:background="@drawable/source_button_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:contentDescription="@string/live_camera">
+
+                <ImageView
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/camera_icon"
+                    android:tint="@color/icon_tint" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:clickable="false"
+                    android:text="@string/live_camera"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
         </LinearLayout>
 
-        <!-- ── Image Preview Card (hidden until image is loaded) ── -->
+        <!-- PDF / Batch source row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <!-- PDF Scan -->
+            <LinearLayout
+                android:id="@+id/ln_pdf"
+                android:layout_width="0dp"
+                android:layout_height="72dp"
+                android:layout_weight="1"
+                android:background="@drawable/source_button_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:contentDescription="@string/pdf_scan">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clickable="false"
+                    android:text="@string/pdf_scan"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+            <Space android:layout_width="12dp" android:layout_height="wrap_content" />
+
+            <!-- Batch / Multi-image -->
+            <LinearLayout
+                android:id="@+id/ln_batch"
+                android:layout_width="0dp"
+                android:layout_height="72dp"
+                android:layout_weight="1"
+                android:background="@drawable/source_button_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:contentDescription="@string/batch_scan">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:clickable="false"
+                    android:text="@string/batch_scan"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- ── Image Preview Card ── -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/card_view"
             android:layout_width="match_parent"
@@ -110,6 +204,72 @@
 
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- ── Script & Options Card ── -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/bg_surface"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/stroke_color"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <!-- Script label -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/script_label"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"
+                    android:letterSpacing="0.08" />
+
+                <!-- Script spinner -->
+                <androidx.appcompat.widget.AppCompatSpinner
+                    android:id="@+id/script_spinner"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/spinner_background"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:entries="@array/script_options"
+                    android:contentDescription="@string/script_label" />
+
+                <!-- Auto-read row -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/auto_read_label"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/auto_read_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/auto_read_label" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- ── Detect Text Button ── -->
         <LinearLayout
             android:id="@+id/ln_detect"
@@ -120,7 +280,8 @@
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:contentDescription="@string/detect_text">
 
             <ImageView
                 android:layout_width="20dp"
@@ -172,7 +333,7 @@
 
                 <TextView
                     android:id="@+id/text"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:focusable="true"
@@ -182,21 +343,135 @@
                     android:textSize="16sp"
                     android:visibility="gone" />
 
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/copy"
+                <!-- ── Translate section ── -->
+                <LinearLayout
+                    android:id="@+id/translate_section"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/stroke_color" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/translate_to_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        android:letterSpacing="0.08" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <androidx.appcompat.widget.AppCompatSpinner
+                            android:id="@+id/translate_spinner"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/spinner_background"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp" />
+
+                        <Space android:layout_width="8dp" android:layout_height="wrap_content" />
+
+                        <androidx.appcompat.widget.AppCompatButton
+                            android:id="@+id/translate_btn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="52dp"
+                            android:background="@drawable/button_outline"
+                            android:padding="12dp"
+                            android:text="@string/translate_btn"
+                            android:textColor="@color/accent_primary"
+                            android:textSize="13sp"
+                            android:contentDescription="@string/translate_btn" />
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/translated_text_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/translated_text_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        android:letterSpacing="0.08"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/translated_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textIsSelectable="true"
+                        android:visibility="gone" />
+
+                </LinearLayout>
+
+                <!-- Action buttons: Share | Send to Talk | Copy -->
+                <LinearLayout
+                    android:id="@+id/action_buttons"
                     android:layout_width="wrap_content"
-                    android:layout_height="46dp"
+                    android:layout_height="wrap_content"
                     android:layout_gravity="end"
                     android:layout_marginTop="16dp"
-                    android:background="@drawable/button_outline"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:focusableInTouchMode="true"
-                    android:padding="12dp"
-                    android:text="@string/copy_text"
-                    android:textColor="@color/accent_primary"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/share"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:background="@drawable/button_outline"
+                        android:padding="12dp"
+                        android:text="@string/share_text"
+                        android:textColor="@color/accent_primary"
+                        android:textSize="13sp"
+                        android:contentDescription="@string/share_text" />
+
+                    <Space
+                        android:layout_width="8dp"
+                        android:layout_height="wrap_content" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/send_to_talk"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:background="@drawable/button_outline"
+                        android:padding="12dp"
+                        android:text="@string/send_to_talk"
+                        android:textColor="@color/accent_primary"
+                        android:textSize="13sp"
+                        android:contentDescription="@string/send_to_talk" />
+
+                    <Space
+                        android:layout_width="8dp"
+                        android:layout_height="wrap_content" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/copy"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:background="@drawable/button_outline"
+                        android:padding="12dp"
+                        android:text="@string/copy_text"
+                        android:textColor="@color/accent_primary"
+                        android:textSize="13sp"
+                        android:contentDescription="@string/copy_text" />
+
+                </LinearLayout>
 
             </LinearLayout>
 

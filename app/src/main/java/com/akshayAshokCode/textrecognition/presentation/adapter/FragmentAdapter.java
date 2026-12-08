@@ -17,10 +17,10 @@ public class FragmentAdapter extends FragmentStateAdapter {
     @NonNull
     @Override
     public Fragment createFragment(int position) {
-        if (position == 0) {
-            return new SpeechFragment();
+        switch (position) {
+            case 0:  return new SpeechFragment();
+            default: return new RecognitionFragment();
         }
-        return new RecognitionFragment();
     }
 
     @Override
