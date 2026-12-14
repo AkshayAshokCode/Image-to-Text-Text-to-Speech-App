@@ -1,4 +1,4 @@
-package com.akshayAshokCode.textrecognition.presentation.textrecognition;
+package com.akshayAshokCode.textrecognition.data;
 
 import android.os.Handler;
 import android.os.Looper;

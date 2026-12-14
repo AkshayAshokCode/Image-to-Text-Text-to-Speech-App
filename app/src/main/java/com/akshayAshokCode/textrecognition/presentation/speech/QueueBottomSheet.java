@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 
 import com.akshayAshokCode.textrecognition.R;
 import com.akshayAshokCode.textrecognition.model.TtsQueueItem;
+import com.akshayAshokCode.textrecognition.tts.TtsQueueManager;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 
 import java.util.ArrayList;

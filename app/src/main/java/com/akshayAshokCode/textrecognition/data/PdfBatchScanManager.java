@@ -1,4 +1,4 @@
-package com.akshayAshokCode.textrecognition.presentation.textrecognition;
+package com.akshayAshokCode.textrecognition.data;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -25,6 +25,11 @@ public class PdfBatchScanManager {
     }
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+    /** Stops any scan in progress; its callback is not called again. */
+    public void close() {
+        executor.shutdownNow();
+    }
 
     public void scanPdf(Context context, Uri pdfUri, BatchScanCallback callback) {
         executor.execute(() -> {

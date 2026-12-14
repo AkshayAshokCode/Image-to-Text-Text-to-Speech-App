@@ -1,4 +1,4 @@
-package com.akshayAshokCode.textrecognition.presentation.speech;
+package com.akshayAshokCode.textrecognition.tts;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;

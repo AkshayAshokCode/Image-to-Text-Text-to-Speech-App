@@ -42,6 +42,8 @@ import com.akshayAshokCode.textrecognition.model.LanguageType;
 import com.akshayAshokCode.textrecognition.model.VoiceType;
 import com.akshayAshokCode.textrecognition.presentation.SharedTextViewModel;
 import com.akshayAshokCode.textrecognition.util.PitchAndSpeedManager;
+import com.akshayAshokCode.textrecognition.tts.TtsPlaybackService;
+import com.akshayAshokCode.textrecognition.tts.TtsQueueManager;
 import com.google.android.material.snackbar.Snackbar;
 
 import androidx.core.content.FileProvider;
