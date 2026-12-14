@@ -1,6 +1,5 @@
 package com.akshayAshokCode.textrecognition.presentation.textrecognition;
 
-import android.app.ProgressDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -17,6 +16,8 @@ import android.view.ViewGroup;
 import android.view.animation.AlphaAnimation;
 import android.widget.ArrayAdapter;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -31,8 +32,8 @@ import com.akshayAshokCode.textrecognition.model.LanguageType;
 import com.akshayAshokCode.textrecognition.presentation.MainActivity;
 import com.akshayAshokCode.textrecognition.presentation.SharedTextViewModel;
 import com.akshayAshokCode.textrecognition.presentation.livecamera.LiveCameraFragment;
+import com.akshayAshokCode.textrecognition.util.LoadingDialog;
 
-import java.util.ArrayList;
 import java.util.List;
 import com.akshayashokcode.imagecropper.AspectRatio;
 import com.akshayashokcode.imagecropper.CropShape;
@@ -55,7 +56,7 @@ public class RecognitionFragment extends Fragment {
     private RecognitionViewModel viewModel;
     private SharedTextViewModel sharedViewModel;
     private SharedPreferences prefs;
-    private ProgressDialog progressDialog;
+    private LoadingDialog progressDialog;
     private ImagePickerBuilder imagePicker;
     private final AlphaAnimation buttonClick = new AlphaAnimation(1F, 0.5F);
 
@@ -64,8 +65,14 @@ public class RecognitionFragment extends Fragment {
     private String detectedLangCode = "en";
 
     private PdfBatchScanManager pdfBatchScanManager;
-    private static final int REQUEST_PDF     = 900;
-    private static final int REQUEST_BATCH   = 901;
+    private final ActivityResultLauncher<String[]> pickPdf =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null && binding != null) scanPdf(uri);
+            });
+    private final ActivityResultLauncher<String[]> pickImages =
+            registerForActivityResult(new ActivityResultContracts.OpenMultipleDocuments(), uris -> {
+                if (uris != null && !uris.isEmpty() && binding != null) scanImages(uris);
+            });
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -95,7 +102,7 @@ public class RecognitionFragment extends Fragment {
                              Bundle savedInstanceState) {
         binding = FragmentRecognitionBinding.inflate(inflater);
         prefs = requireActivity().getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE);
-        progressDialog = new ProgressDialog(getContext());
+        progressDialog = new LoadingDialog(requireContext());
 
         viewModel = new ViewModelProvider(this).get(RecognitionViewModel.class);
         sharedViewModel = new ViewModelProvider(requireActivity()).get(SharedTextViewModel.class);
@@ -270,82 +277,61 @@ public class RecognitionFragment extends Fragment {
 
         binding.lnPdf.setOnClickListener(v -> {
             v.startAnimation(buttonClick);
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.setType("application/pdf");
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            startActivityForResult(intent, REQUEST_PDF);
+            pickPdf.launch(new String[]{"application/pdf"});
         });
 
         binding.lnBatch.setOnClickListener(v -> {
             v.startAnimation(buttonClick);
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.setType("image/*");
-            intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            startActivityForResult(intent, REQUEST_BATCH);
+            pickImages.launch(new String[]{"image/*"});
         });
     }
 
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (data == null || resultCode != android.app.Activity.RESULT_OK) return;
-
-        if (requestCode == REQUEST_PDF) {
-            Uri uri = data.getData();
-            if (uri == null) return;
-            progressDialog.setMessage(getString(R.string.pdf_scanning));
-            progressDialog.show();
-            pdfBatchScanManager.scanPdf(requireContext(), uri, new PdfBatchScanManager.BatchScanCallback() {
-                @Override public void onProgress(int page, int total) {
-                    runOnUi(() ->
-                            progressDialog.setMessage(getString(R.string.pdf_page_progress, page, total)));
-                }
-                @Override public void onComplete(String combinedText) {
-                    runOnUi(() -> {
-                        if (progressDialog.isShowing()) progressDialog.dismiss();
-                        showRecognizedText(combinedText);
-                        sharedViewModel.sendText(combinedText);
-                    });
-                }
-                @Override public void onError(String reason) {
-                    runOnUi(() -> {
-                        if (progressDialog.isShowing()) progressDialog.dismiss();
-                        Snackbar.make(binding.lnGallery, reason, Snackbar.LENGTH_LONG).show();
-                    });
-                }
-            });
-        } else if (requestCode == REQUEST_BATCH) {
-            List<Uri> uris = new ArrayList<>();
-            if (data.getClipData() != null) {
-                for (int i = 0; i < data.getClipData().getItemCount(); i++)
-                    uris.add(data.getClipData().getItemAt(i).getUri());
-            } else if (data.getData() != null) {
-                uris.add(data.getData());
+    private void scanPdf(Uri uri) {
+        progressDialog.setMessage(getString(R.string.pdf_scanning));
+        progressDialog.show();
+        pdfBatchScanManager.scanPdf(requireContext(), uri, new PdfBatchScanManager.BatchScanCallback() {
+            @Override public void onProgress(int page, int total) {
+                runOnUi(() ->
+                        progressDialog.setMessage(getString(R.string.pdf_page_progress, page, total)));
             }
-            if (uris.isEmpty()) return;
-            progressDialog.setMessage(getString(R.string.batch_scanning));
-            progressDialog.show();
-            pdfBatchScanManager.scanMultipleImages(requireContext(), uris, new PdfBatchScanManager.BatchScanCallback() {
-                @Override public void onProgress(int page, int total) {
-                    runOnUi(() ->
-                            progressDialog.setMessage(getString(R.string.batch_image_progress, page, total)));
-                }
-                @Override public void onComplete(String combinedText) {
-                    runOnUi(() -> {
-                        if (progressDialog.isShowing()) progressDialog.dismiss();
-                        showRecognizedText(combinedText);
-                        sharedViewModel.sendText(combinedText);
-                    });
-                }
-                @Override public void onError(String reason) {
-                    runOnUi(() -> {
-                        if (progressDialog.isShowing()) progressDialog.dismiss();
-                        Snackbar.make(binding.lnGallery, reason, Snackbar.LENGTH_LONG).show();
-                    });
-                }
-            });
-        }
+            @Override public void onComplete(String combinedText) {
+                runOnUi(() -> {
+                    if (progressDialog.isShowing()) progressDialog.dismiss();
+                    showRecognizedText(combinedText);
+                    sharedViewModel.sendText(combinedText);
+                });
+            }
+            @Override public void onError(String reason) {
+                runOnUi(() -> {
+                    if (progressDialog.isShowing()) progressDialog.dismiss();
+                    Snackbar.make(binding.lnGallery, reason, Snackbar.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void scanImages(List<Uri> uris) {
+        progressDialog.setMessage(getString(R.string.batch_scanning));
+        progressDialog.show();
+        pdfBatchScanManager.scanMultipleImages(requireContext(), uris, new PdfBatchScanManager.BatchScanCallback() {
+            @Override public void onProgress(int page, int total) {
+                runOnUi(() ->
+                        progressDialog.setMessage(getString(R.string.batch_image_progress, page, total)));
+            }
+            @Override public void onComplete(String combinedText) {
+                runOnUi(() -> {
+                    if (progressDialog.isShowing()) progressDialog.dismiss();
+                    showRecognizedText(combinedText);
+                    sharedViewModel.sendText(combinedText);
+                });
+            }
+            @Override public void onError(String reason) {
+                runOnUi(() -> {
+                    if (progressDialog.isShowing()) progressDialog.dismiss();
+                    Snackbar.make(binding.lnGallery, reason, Snackbar.LENGTH_LONG).show();
+                });
+            }
+        });
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

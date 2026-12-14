@@ -9,7 +9,7 @@ import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.graphics.PorterDuff;
+import android.graphics.ColorFilter;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -29,6 +29,8 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.BlendModeColorFilterCompat;
+import androidx.core.graphics.BlendModeCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -323,6 +325,7 @@ public class SpeechFragment extends Fragment {
      * upgrade from the old fixed list, which saved a position) the matching entry
      * of that list, else the device's language.
      */
+    @SuppressWarnings("deprecation") // reads the old setting once, to migrate it
     private Locale selectedLocale() {
         String tag = prefs.getString(Prefs.KEY_LANGUAGE_TAG, null);
         if (tag != null) return Locale.forLanguageTag(tag);
@@ -374,8 +377,10 @@ public class SpeechFragment extends Fragment {
 
     private void tintSeekBar(SeekBar seekBar, int progress) {
         int color = ContextCompat.getColor(requireContext(), viewModel.getColor(progress));
-        seekBar.getProgressDrawable().setColorFilter(color, PorterDuff.Mode.SRC_IN);
-        seekBar.getThumb().setColorFilter(color, PorterDuff.Mode.SRC_IN);
+        ColorFilter filter = BlendModeColorFilterCompat
+                .createBlendModeColorFilterCompat(color, BlendModeCompat.SRC_IN);
+        seekBar.getProgressDrawable().setColorFilter(filter);
+        seekBar.getThumb().setColorFilter(filter);
     }
 
     private void setupSeekBars() {
@@ -502,7 +507,8 @@ public class SpeechFragment extends Fragment {
             if (current >= 0 && current < adapter.getCount()
                     && adapter.getItem(current).getLocale().getLanguage().equals(code)) return;
             // Prefer the device's own region for that language, then one with voices installed.
-            Locale preferred = new Locale(code, Locale.getDefault().getCountry());
+            String country = Locale.getDefault().getCountry();
+            Locale preferred = Locale.forLanguageTag(country.isEmpty() ? code : code + "-" + country);
             int best = -1;
             for (int i = 0; i < adapter.getCount(); i++) {
                 LanguageType lt = adapter.getItem(i);

@@ -8,6 +8,8 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.camera.core.CameraSelector;
@@ -58,7 +60,7 @@ public class LiveCameraFragment extends Fragment {
                 == PackageManager.PERMISSION_GRANTED) {
             startCamera();
         } else {
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, 100);
+            cameraPermission.launch(Manifest.permission.CAMERA);
         }
 
         binding.btnCancel.setOnClickListener(v ->
@@ -114,16 +116,12 @@ public class LiveCameraFragment extends Fragment {
         }
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
-                                           @NonNull int[] grantResults) {
-        if (requestCode == 100 && grantResults.length > 0
-                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            if (binding != null) startCamera();
-        } else if (binding != null) {
-            binding.liveText.setText(getString(R.string.camera_permission_denied));
-        }
-    }
+    private final ActivityResultLauncher<String> cameraPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (binding == null) return;
+                if (granted) startCamera();
+                else binding.liveText.setText(getString(R.string.camera_permission_denied));
+            });
 
     @SuppressLint("UnsafeOptInUsageError")
     private void startCamera() {
