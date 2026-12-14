@@ -31,8 +31,11 @@ import java.util.Set;
 public class TtsPlaybackService extends Service {
 
     public interface PlaybackCallback {
-        void onLanguageReady(Set<Voice> voices);
-        void onLanguageError(String languageName);
+        /** Engine connected; {@code allVoices} covers every language it offers. */
+        default void onEngineReady(Set<Voice> allVoices) {}
+        void onLanguageReady(Set<Voice> voices, Locale locale);
+        /** {@code missingData}: the engine supports the language but its voice isn't downloaded. */
+        void onLanguageError(String languageName, boolean missingData);
         void onWordHighlight(int start, int end);
         void onAudioAvailable(byte[] audio);
         void onPlaybackDone();
@@ -91,16 +94,52 @@ public class TtsPlaybackService extends Service {
         voiceName = null;
         ttsReady = false;
         shutdownEngine();
-        tts = new TextToSpeech(this, status -> {
-            if (status != TextToSpeech.SUCCESS) return;
-            int result = tts.setLanguage(locale);
+        final TextToSpeech[] created = new TextToSpeech[1];
+        created[0] = new TextToSpeech(this, status -> {
+            TextToSpeech engine = created[0];
+            // Ignore a late answer from an engine replaced by a newer language switch.
+            if (status != TextToSpeech.SUCCESS || engine == null || engine != tts) return;
+            Set<Voice> all = voicesOf(engine);
+            if (callback != null) callback.onEngineReady(all);
+            int result = engine.setLanguage(locale);
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                if (callback != null) callback.onLanguageError(locale.getDisplayName());
+                if (callback != null) {
+                    callback.onLanguageError(locale.getDisplayName(),
+                            result == TextToSpeech.LANG_MISSING_DATA);
+                }
             } else {
                 ttsReady = true;
-                if (callback != null) callback.onLanguageReady(tts.getVoices());
+                if (callback != null) callback.onLanguageReady(all, locale);
             }
         });
+        tts = created[0];
+    }
+
+    public Locale getCurrentLocale() { return currentLocale; }
+
+    /**
+     * Intent for the engine's own screen for downloading voice data (#66), or null
+     * if no app on the device handles it.
+     */
+    public Intent buildInstallVoiceDataIntent() {
+        Intent intent = new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String engine = tts != null ? tts.getDefaultEngine() : null;
+        if (engine != null) {
+            intent.setPackage(engine);
+            if (intent.resolveActivity(getPackageManager()) != null) return intent;
+            intent.setPackage(null);
+        }
+        return intent.resolveActivity(getPackageManager()) != null ? intent : null;
+    }
+
+    private static Set<Voice> voicesOf(TextToSpeech engine) {
+        try {
+            Set<Voice> v = engine.getVoices();
+            return v != null ? v : java.util.Collections.emptySet();
+        } catch (RuntimeException e) {
+            return java.util.Collections.emptySet();
+        }
     }
 
     public void setVoice(Voice voice) {

@@ -1,6 +1,7 @@
 package com.akshayAshokCode.textrecognition.presentation.speech;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -33,6 +34,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.akshayAshokCode.textrecognition.Prefs;
 import com.akshayAshokCode.textrecognition.R;
+import com.akshayAshokCode.textrecognition.data.LanguageRepository;
 import com.akshayAshokCode.textrecognition.databinding.FragmentSpeechBinding;
 import com.akshayAshokCode.textrecognition.model.LanguageType;
 import com.akshayAshokCode.textrecognition.model.VoiceType;
@@ -43,6 +45,7 @@ import com.google.android.material.snackbar.Snackbar;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -69,6 +72,8 @@ public class SpeechFragment extends Fragment {
     private TtsPlaybackService service;
     private boolean isBound = false;
     private boolean bindRequested = false;
+    private boolean reloadLanguageOnReturn = false;
+    private Locale warnedLocale;   // language we last offered a voice download for
     private boolean ttsReady = false;
 
     // Re-applies the text size as soon as it changes in Settings (kept as a field:
@@ -89,11 +94,9 @@ public class SpeechFragment extends Fragment {
             service = ((TtsPlaybackService.TtsBinder) binder).getService();
             isBound = true;
             service.setCallback(playbackCallback);
-            // Re-init language for the currently selected item
-            if (adapter != null && binding.spinner.getSelectedItemPosition() >= 0) {
-                LanguageType lt = adapter.getItem(binding.spinner.getSelectedItemPosition());
-                if (lt != null) service.initForLanguage(lt.getLocale());
-            }
+            // Connect the engine with the user's language; it then reports which
+            // languages and voices the device has, which fills the spinners.
+            service.initForLanguage(selectedLocale());
         }
 
         @Override
@@ -110,19 +113,28 @@ public class SpeechFragment extends Fragment {
             new TtsPlaybackService.PlaybackCallback() {
 
         @Override
-        public void onLanguageReady(Set<Voice> voices) {
-            ttsReady = true;
-            if (binding == null || adapter == null) return;
-            int pos = binding.spinner.getSelectedItemPosition();
-            if (pos < 0 || pos >= adapter.getCount()) return;
-            viewModel.loadVoicesForLanguage(voices, adapter.getItem(pos).getLocale());
+        public void onEngineReady(Set<Voice> allVoices) {
+            viewModel.setEngineVoices(allVoices);
         }
 
         @Override
-        public void onLanguageError(String languageName) {
-            runOnUi(() ->
-                    Snackbar.make(binding.talk, "Language not supported: " + languageName,
-                            Snackbar.LENGTH_SHORT).show());
+        public void onLanguageReady(Set<Voice> voices, Locale locale) {
+            ttsReady = true;
+            viewModel.loadVoicesForLanguage(voices, locale);
+            // Some engines (e.g. Google's) accept a language whose voice isn't on the
+            // device and fetch it on first use, which fails offline. Offer the
+            // download up front, once per language.
+            if (!SpeechViewModel.hasInstalledVoice(voices, locale) && !locale.equals(warnedLocale)) {
+                warnedLocale = locale;
+                runOnUi(() -> showLanguageError(capitalize(locale.getDisplayName()), true));
+            }
+        }
+
+        @Override
+        public void onLanguageError(String languageName, boolean missingData) {
+            ttsReady = false;
+            viewModel.loadVoicesForLanguage(null, null);
+            runOnUi(() -> showLanguageError(languageName, missingData));
         }
 
         @Override
@@ -173,6 +185,7 @@ public class SpeechFragment extends Fragment {
 
         setupVoiceObserver();
         setupLanguageObserver();
+        viewModel.showPlaceholder(selectedLocale());
         setupSeekBars();
         setupButtons();
         observeSharedText();
@@ -201,7 +214,16 @@ public class SpeechFragment extends Fragment {
     public void onResume() {
         super.onResume();
         applyFontSize();
-        if (isBound && service != null) service.setCallback(playbackCallback);
+        if (isBound && service != null) {
+            service.setCallback(playbackCallback);
+            // Back from the voice installer: reconnect so newly downloaded voices
+            // (and the language list's "download needed" labels) are picked up.
+            if (reloadLanguageOnReturn) {
+                reloadLanguageOnReturn = false;
+                ttsReady = false;
+                service.initForLanguage(selectedLocale());
+            }
+        }
     }
 
     private void updateQueueBadge(int size) {
@@ -274,24 +296,80 @@ public class SpeechFragment extends Fragment {
             adapter = new ArrayAdapter<>(getContext(), R.layout.custom_spinner_item, arr);
             adapter.setDropDownViewResource(R.layout.custom_spinner_dropdown_item);
             binding.spinner.setAdapter(adapter);
-            int saved = prefs.getInt(Prefs.KEY_LANGUAGE_INDEX, 0);
-            if (saved < adapter.getCount()) binding.spinner.setSelection(saved, false);
+            int pos = positionFor(selectedLocale());
+            if (pos >= 0) binding.spinner.setSelection(pos, false);
         });
 
         binding.spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int i, long id) {
                 if (adapter == null) return;
-                prefs.edit().putInt(Prefs.KEY_LANGUAGE_INDEX, i).apply();
                 LanguageType selected = adapter.getItem(i);
                 if (selected == null) return;
+                Locale locale = selected.getLocale();
+                prefs.edit().putString(Prefs.KEY_LANGUAGE_TAG, locale.toLanguageTag()).apply();
+                // The engine is already set up for this language (e.g. the list was
+                // just rebuilt around the current choice): nothing to do.
+                if (isBound && service != null && locale.equals(service.getCurrentLocale())) return;
                 ttsReady = false;
-                if (isBound && service != null) {
-                    service.initForLanguage(selected.getLocale());
-                }
+                if (isBound && service != null) service.initForLanguage(locale);
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
+    }
+
+    /**
+     * The language to speak in: the user's saved choice, else (first run, or an
+     * upgrade from the old fixed list, which saved a position) the matching entry
+     * of that list, else the device's language.
+     */
+    private Locale selectedLocale() {
+        String tag = prefs.getString(Prefs.KEY_LANGUAGE_TAG, null);
+        if (tag != null) return Locale.forLanguageTag(tag);
+        int oldIndex = prefs.getInt(Prefs.KEY_LANGUAGE_INDEX, -1);
+        List<LanguageType> oldList = new LanguageRepository().getLanguageData();
+        if (oldIndex >= 0 && oldIndex < oldList.size()) return oldList.get(oldIndex).getLocale();
+        return Locale.getDefault();
+    }
+
+    /** Best spinner position for {@code locale}: exact match, then same language, then US English. */
+    private int positionFor(Locale locale) {
+        if (adapter == null || adapter.getCount() == 0) return -1;
+        int sameLanguage = -1;
+        int english = -1;
+        for (int i = 0; i < adapter.getCount(); i++) {
+            Locale l = adapter.getItem(i).getLocale();
+            if (l.equals(locale)) return i;
+            if (sameLanguage < 0 && l.getLanguage().equals(locale.getLanguage())) sameLanguage = i;
+            if (english < 0 && l.equals(Locale.US)) english = i;
+        }
+        if (sameLanguage >= 0) return sameLanguage;
+        return english >= 0 ? english : 0;
+    }
+
+    private static String capitalize(String s) {
+        return s == null || s.isEmpty() ? "" : s.substring(0, 1).toUpperCase(Locale.getDefault()) + s.substring(1);
+    }
+
+    /** Tells the user the language can't be spoken yet and, where possible, offers the download (#66). */
+    private void showLanguageError(String languageName, boolean missingData) {
+        String message = getString(missingData ? R.string.language_missing_data : R.string.language_unsupported,
+                languageName);
+        Snackbar bar = Snackbar.make(binding.talk, message, Snackbar.LENGTH_LONG);
+        Intent install = isBound && service != null ? service.buildInstallVoiceDataIntent() : null;
+        if (install != null) {
+            bar.setDuration(8000);   // long enough to read and reach the button
+            bar.setAction(missingData ? R.string.install_voice : R.string.get_voices, v -> {
+                try {
+                    reloadLanguageOnReturn = true;
+                    startActivity(install);
+                } catch (ActivityNotFoundException e) {
+                    reloadLanguageOnReturn = false;
+                    Snackbar.make(binding.talk, R.string.no_voice_installer, Snackbar.LENGTH_SHORT).show();
+                }
+            });
+        }
+        bar.show();
     }
 
     private void tintSeekBar(SeekBar seekBar, int progress) {
@@ -419,15 +497,25 @@ public class SpeechFragment extends Fragment {
         sharedViewModel.getDetectedLanguageCode().observe(getViewLifecycleOwner(), code -> {
             if (code == null || adapter == null) return;
             sharedViewModel.clearLanguageCode();
+            // Already speaking this language (in whichever region the user picked).
+            int current = binding.spinner.getSelectedItemPosition();
+            if (current >= 0 && current < adapter.getCount()
+                    && adapter.getItem(current).getLocale().getLanguage().equals(code)) return;
+            // Prefer the device's own region for that language, then one with voices installed.
+            Locale preferred = new Locale(code, Locale.getDefault().getCountry());
+            int best = -1;
             for (int i = 0; i < adapter.getCount(); i++) {
                 LanguageType lt = adapter.getItem(i);
-                if (lt != null && lt.getLocale().getLanguage().equals(code)) {
-                    binding.spinner.setSelection(i);
-                    Snackbar.make(binding.talk,
-                            getString(R.string.language_auto_selected, lt.getLocale().getDisplayLanguage()),
-                            Snackbar.LENGTH_SHORT).show();
-                    return;
-                }
+                if (lt == null || !lt.getLocale().getLanguage().equals(code)) continue;
+                if (lt.getLocale().equals(preferred)) { best = i; break; }
+                if (best < 0 || (adapter.getItem(best).needsDownload() && !lt.needsDownload())) best = i;
+            }
+            if (best >= 0) {
+                LanguageType lt = adapter.getItem(best);
+                binding.spinner.setSelection(best);
+                Snackbar.make(binding.talk,
+                        getString(R.string.language_auto_selected, lt.getLocale().getDisplayLanguage()),
+                        Snackbar.LENGTH_SHORT).show();
             }
         });
     }

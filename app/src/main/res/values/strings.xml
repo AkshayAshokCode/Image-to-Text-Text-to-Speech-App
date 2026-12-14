@@ -93,4 +93,22 @@
         <item>Korean (한국어)</item>
         <item>Devanagari (हिंदी, मराठी…)</item>
     </string-array>
+
+    <!-- Languages and voices (#10, #13, #66) -->
+    <string name="language_needs_download">%1$s · download needed</string>
+    <string name="language_needs_internet">%1$s · needs internet</string>
+    <string name="voice_label">Voice %1$d – %2$s, %3$s</string>
+    <string name="voice_label_region">Voice %1$d (%2$s) – %3$s, %4$s</string>
+    <string name="voice_quality_very_high">very high quality</string>
+    <string name="voice_quality_high">high quality</string>
+    <string name="voice_quality_normal">normal quality</string>
+    <string name="voice_quality_low">low quality</string>
+    <string name="voice_offline">offline</string>
+    <string name="voice_needs_internet">needs internet</string>
+    <string name="voice_not_downloaded">not downloaded</string>
+    <string name="language_missing_data">The %1$s voice isn\'t downloaded yet</string>
+    <string name="language_unsupported">%1$s isn\'t supported by your speech engine</string>
+    <string name="install_voice">Install</string>
+    <string name="get_voices">Get voices</string>
+    <string name="no_voice_installer">Couldn\'t open the voice installer</string>
 </resources>
