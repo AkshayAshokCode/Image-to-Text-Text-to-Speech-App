@@ -12,3 +12,18 @@
 /captures
 .externalNativeBuild
 .cxx
+
+# Signed release builds
+/app/release/
+
+# Per-machine Android Studio settings
+/.idea/.name
+/.idea/AndroidProjectSystem.xml
+/.idea/appInsightsSettings.xml
+/.idea/compiler.xml
+/.idea/deploymentTargetSelector.xml
+/.idea/deviceManager.xml
+/.idea/gradle.xml
+/.idea/migrations.xml
+/.idea/misc.xml
+/.idea/runConfigurations.xml
