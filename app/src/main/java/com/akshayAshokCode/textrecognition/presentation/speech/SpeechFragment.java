@@ -2,6 +2,7 @@ package com.akshayAshokCode.textrecognition.presentation.speech;
 
 import android.Manifest;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -476,6 +477,8 @@ public class SpeechFragment extends Fragment {
                         Intent share = new Intent(Intent.ACTION_SEND);
                         share.setType("audio/wav");
                         share.putExtra(Intent.EXTRA_STREAM, uri);
+                        // Lets the share sheet itself read the file to show its preview.
+                        share.setClipData(ClipData.newRawUri(null, uri));
                         share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                         startActivity(Intent.createChooser(share, getString(R.string.export_success)));
                     });
