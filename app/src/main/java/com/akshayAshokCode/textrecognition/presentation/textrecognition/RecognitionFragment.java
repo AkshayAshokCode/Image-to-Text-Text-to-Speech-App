@@ -60,18 +60,16 @@ public class RecognitionFragment extends Fragment {
     private ImagePickerBuilder imagePicker;
     private final AlphaAnimation buttonClick = new AlphaAnimation(1F, 0.5F);
 
-    private TranslationManager translationManager;
     private List<LanguageType> translateLanguages;
     private String detectedLangCode = "en";
 
-    private PdfBatchScanManager pdfBatchScanManager;
     private final ActivityResultLauncher<String[]> pickPdf =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
-                if (uri != null && binding != null) scanPdf(uri);
+                if (uri != null) viewModel.scanPdf(uri);
             });
     private final ActivityResultLauncher<String[]> pickImages =
             registerForActivityResult(new ActivityResultContracts.OpenMultipleDocuments(), uris -> {
-                if (uris != null && !uris.isEmpty() && binding != null) scanImages(uris);
+                if (uris != null && !uris.isEmpty()) viewModel.scanImages(uris);
             });
 
     @Override
@@ -107,8 +105,6 @@ public class RecognitionFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(RecognitionViewModel.class);
         sharedViewModel = new ViewModelProvider(requireActivity()).get(SharedTextViewModel.class);
 
-        translationManager   = new TranslationManager();
-        pdfBatchScanManager  = new PdfBatchScanManager();
         setupTranslateSpinner();
         setupObservers();
         setupListeners();
@@ -156,13 +152,17 @@ public class RecognitionFragment extends Fragment {
                 binding.imageview.setImageBitmap(bitmap);
                 binding.imageview.setVisibility(View.VISIBLE);
                 binding.cardView.setVisibility(View.VISIBLE);
-                hideResults();
             }
         });
 
-        viewModel.getRecognizedText().observe(getViewLifecycleOwner(), text -> {
+        viewModel.getShownText().observe(getViewLifecycleOwner(), text -> {
+            if (text == null) hideResults();
+            else showRecognizedText(text);
+        });
+
+        viewModel.getRecognizedText().observe(getViewLifecycleOwner(), event -> {
+            String text = event.getContentIfNotHandled();
             if (text == null) return;
-            showRecognizedText(text);
             sharedViewModel.sendText(text);
             if (binding.autoReadSwitch.isChecked()) {
                 ((MainActivity) requireActivity()).navigateToTalkTab();
@@ -172,7 +172,7 @@ public class RecognitionFragment extends Fragment {
         // Text arriving from LiveCameraFragment via SharedTextViewModel
         sharedViewModel.getLiveCameraText().observe(getViewLifecycleOwner(), text -> {
             if (text == null) return;
-            showRecognizedText(text);
+            viewModel.showText(text);
             sharedViewModel.clearLiveCameraText();
         });
 
@@ -181,6 +181,39 @@ public class RecognitionFragment extends Fragment {
                 detectedLangCode = code;
                 sharedViewModel.sendLanguageCode(code);
             }
+        });
+
+        viewModel.getBatchProgress().observe(getViewLifecycleOwner(), message -> {
+            if (message != null) {
+                progressDialog.setMessage(message);
+                if (!progressDialog.isShowing()) progressDialog.show();
+            } else if (progressDialog.isShowing()
+                    && viewModel.getStatus().getValue() != RecognitionViewModel.Status.LOADING) {
+                progressDialog.dismiss();
+            }
+        });
+        viewModel.getBatchResult().observe(getViewLifecycleOwner(), event -> {
+            String text = event.getContentIfNotHandled();
+            if (text != null) sharedViewModel.sendText(text);
+        });
+        viewModel.getBatchError().observe(getViewLifecycleOwner(), event -> {
+            String reason = event.getContentIfNotHandled();
+            if (reason != null) Snackbar.make(binding.lnGallery, reason, Snackbar.LENGTH_LONG).show();
+        });
+
+        // After the shown-text observer, which hides the translation views.
+        viewModel.getTranslatedText().observe(getViewLifecycleOwner(), translated -> {
+            int visibility = translated == null ? View.GONE : View.VISIBLE;
+            binding.translatedTextLabel.setVisibility(visibility);
+            binding.translatedText.setVisibility(visibility);
+            binding.translatedText.setText(translated);
+        });
+        viewModel.getTranslationFailed().observe(getViewLifecycleOwner(), event -> {
+            Boolean timedOut = event.getContentIfNotHandled();
+            if (timedOut == null) return;
+            Snackbar.make(binding.lnGallery, getString(timedOut
+                    ? R.string.translation_timeout : R.string.translation_error),
+                    Snackbar.LENGTH_LONG).show();
         });
     }
 
@@ -206,7 +239,6 @@ public class RecognitionFragment extends Fragment {
         binding.lnDetect.setOnClickListener(v -> {
             if (binding.imageview.getVisibility() == View.VISIBLE) {
                 v.startAnimation(buttonClick);
-                hideResults();
                 viewModel.recognizeText(binding.scriptSpinner.getSelectedItemPosition());
             } else {
                 Snackbar.make(binding.lnGallery, getString(R.string.no_image_selected), Snackbar.LENGTH_SHORT).show();
@@ -243,27 +275,8 @@ public class RecognitionFragment extends Fragment {
             // ML Kit wants the bare language code ("es"), not a regional tag ("es-ES"),
             // otherwise fromLanguageTag() returns null and every translation fails.
             String targetBcp47 = translateLanguages.get(pos).getLocale().getLanguage();
-            binding.translatedText.setVisibility(View.GONE);
-            binding.translatedTextLabel.setVisibility(View.GONE);
             Snackbar.make(binding.lnGallery, getString(R.string.translating), Snackbar.LENGTH_SHORT).show();
-            translationManager.translate(src, detectedLangCode, targetBcp47, new TranslationManager.Callback() {
-                @Override
-                public void onSuccess(String translated) {
-                    runOnUi(() -> {
-                        binding.translatedTextLabel.setVisibility(View.VISIBLE);
-                        binding.translatedText.setVisibility(View.VISIBLE);
-                        binding.translatedText.setText(translated);
-                    });
-                }
-                @Override
-                public void onFailure(String reason) {
-                    int message = TranslationManager.REASON_TIMEOUT.equals(reason)
-                            ? R.string.translation_timeout
-                            : R.string.translation_error;
-                    runOnUi(() ->
-                            Snackbar.make(binding.lnGallery, getString(message), Snackbar.LENGTH_LONG).show());
-                }
-            });
+            viewModel.translate(src, detectedLangCode, targetBcp47);
         });
 
         binding.lnLive.setOnClickListener(v -> {
@@ -283,54 +296,6 @@ public class RecognitionFragment extends Fragment {
         binding.lnBatch.setOnClickListener(v -> {
             v.startAnimation(buttonClick);
             pickImages.launch(new String[]{"image/*"});
-        });
-    }
-
-    private void scanPdf(Uri uri) {
-        progressDialog.setMessage(getString(R.string.pdf_scanning));
-        progressDialog.show();
-        pdfBatchScanManager.scanPdf(requireContext(), uri, new PdfBatchScanManager.BatchScanCallback() {
-            @Override public void onProgress(int page, int total) {
-                runOnUi(() ->
-                        progressDialog.setMessage(getString(R.string.pdf_page_progress, page, total)));
-            }
-            @Override public void onComplete(String combinedText) {
-                runOnUi(() -> {
-                    if (progressDialog.isShowing()) progressDialog.dismiss();
-                    showRecognizedText(combinedText);
-                    sharedViewModel.sendText(combinedText);
-                });
-            }
-            @Override public void onError(String reason) {
-                runOnUi(() -> {
-                    if (progressDialog.isShowing()) progressDialog.dismiss();
-                    Snackbar.make(binding.lnGallery, reason, Snackbar.LENGTH_LONG).show();
-                });
-            }
-        });
-    }
-
-    private void scanImages(List<Uri> uris) {
-        progressDialog.setMessage(getString(R.string.batch_scanning));
-        progressDialog.show();
-        pdfBatchScanManager.scanMultipleImages(requireContext(), uris, new PdfBatchScanManager.BatchScanCallback() {
-            @Override public void onProgress(int page, int total) {
-                runOnUi(() ->
-                        progressDialog.setMessage(getString(R.string.batch_image_progress, page, total)));
-            }
-            @Override public void onComplete(String combinedText) {
-                runOnUi(() -> {
-                    if (progressDialog.isShowing()) progressDialog.dismiss();
-                    showRecognizedText(combinedText);
-                    sharedViewModel.sendText(combinedText);
-                });
-            }
-            @Override public void onError(String reason) {
-                runOnUi(() -> {
-                    if (progressDialog.isShowing()) progressDialog.dismiss();
-                    Snackbar.make(binding.lnGallery, reason, Snackbar.LENGTH_LONG).show();
-                });
-            }
         });
     }
 
@@ -391,20 +356,7 @@ public class RecognitionFragment extends Fragment {
         prefs.unregisterOnSharedPreferenceChangeListener(fontSizeListener);
         super.onDestroyView();
         if (progressDialog != null && progressDialog.isShowing()) progressDialog.dismiss();
-        if (translationManager != null) translationManager.close();
         binding = null;
     }
 
-    /**
-     * Runs {@code action} on the main thread, but only if this screen still exists.
-     * Background work (TTS, OCR, translation, export) can finish after the user has
-     * left the screen; touching the view or calling requireActivity() then crashes.
-     */
-    private void runOnUi(Runnable action) {
-        android.app.Activity activity = getActivity();
-        if (activity == null) return;
-        activity.runOnUiThread(() -> {
-            if (binding != null && isAdded()) action.run();
-        });
-    }
 }

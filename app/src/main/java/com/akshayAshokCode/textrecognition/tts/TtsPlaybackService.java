@@ -1,4 +1,4 @@
-package com.akshayAshokCode.textrecognition.presentation.speech;
+package com.akshayAshokCode.textrecognition.tts;
 
 import android.app.Notification;
 import android.app.NotificationChannel;

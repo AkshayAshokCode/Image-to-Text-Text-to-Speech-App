@@ -43,7 +43,7 @@
         </activity>
 
         <service
-            android:name="com.akshayAshokCode.textrecognition.presentation.speech.TtsPlaybackService"
+            android:name="com.akshayAshokCode.textrecognition.tts.TtsPlaybackService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
 
