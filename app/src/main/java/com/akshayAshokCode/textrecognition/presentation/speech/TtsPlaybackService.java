@@ -307,10 +307,11 @@ public class TtsPlaybackService extends Service {
                 // restore normal listener
                 tts.setOnUtteranceProgressListener(utteranceListener);
             }
-            @Override public void onError(String id) {
+            @Override public void onError(String id, int errorCode) {
                 exportCb.onExportFailure("Synthesis failed");
                 tts.setOnUtteranceProgressListener(utteranceListener);
             }
+            @Deprecated @Override public void onError(String id) { onError(id, TextToSpeech.ERROR); }
         });
         int result = tts.synthesizeToFile(text, params, outFile, "export");
         if (result == TextToSpeech.ERROR) {
@@ -341,10 +342,15 @@ public class TtsPlaybackService extends Service {
         }
 
         @Override
-        public void onError(String id) {
+        public void onError(String id, int errorCode) {
             ServiceCompat.stopForeground(TtsPlaybackService.this, ServiceCompat.STOP_FOREGROUND_REMOVE);
             stopSelf();
         }
+
+        // Still abstract in the framework; newer engines call onError(String, int) instead.
+        @Deprecated
+        @Override
+        public void onError(String id) { onError(id, TextToSpeech.ERROR); }
 
         @Override
         public void onStop(String id, boolean interrupted) {
